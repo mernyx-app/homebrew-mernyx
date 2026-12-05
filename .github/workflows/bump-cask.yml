@@ -93,6 +93,8 @@ jobs:
           # a flat <taps>/<user>-<repo> directory is not a tap at all.
           tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY}"
           mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
+          # Homebrew refuses to load casks from non-official taps unless trusted.
+          brew trust --tap "${GITHUB_REPOSITORY/homebrew-/}"
 
           # `brew bump-cask-pr` is the canonical path: it computes the sha256 by
           # downloading the artifact, runs `brew style --fix` and `brew audit`

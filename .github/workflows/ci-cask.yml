@@ -37,6 +37,14 @@ jobs:
           tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY}"
           mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
 
+      - name: Trust the tap
+        # Homebrew refuses to load casks from non-official taps unless trusted.
+        # The checkout is the code under review on an ephemeral runner, so the
+        # trust it grants dies with the machine.
+        run: |
+          set -euo pipefail
+          brew trust --tap "${GITHUB_REPOSITORY/homebrew-/}"
+
       - name: brew style
         run: brew style "Casks/*.rb"
 
