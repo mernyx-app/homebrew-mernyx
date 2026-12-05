@@ -89,7 +89,9 @@ jobs:
             echo "An open bump PR already exists — leaving it alone."; exit 0
           fi
           # This checkout has to look like a tap before brew will touch the cask.
-          tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY/\//-}"
+          # The layout must be <taps>/<user>/<repo>, `homebrew-` prefix intact:
+          # a flat <taps>/<user>-<repo> directory is not a tap at all.
+          tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY}"
           mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
 
           # `brew bump-cask-pr` is the canonical path: it computes the sha256 by

@@ -1,0 +1,30 @@
+name: Workflows
+
+# Only when a workflow file changes. actionlint reads the workflows themselves,
+# so a README-only pull request has nothing for it to check.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: actionlint
+        # A release binary rather than a Docker image: no daemon needed on the
+        # runner, and the exact version is visible in the URL.
+        # ⚠️ Keep this current. actionlint ships its own list of GitHub runner
+        # labels, so an older release rejects labels GitHub already offers —
+        # 1.7.7 did not know `macos-26` and failed on our own workflow.
+        run: |
+          set -euo pipefail
+          curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin actionlint
+          actionlint -color
