@@ -1,8 +1,17 @@
 cask "mernyx" do
   version "1.0.3"
-  sha256 "cb2750b51d55faa09dbfe57b5e8dbe78e67f94d7f2e24b181e45697f239b813a"
 
-  url "https://releases.mernyx.com/Mernyx-#{version}.dmg"
+  on_arm do
+    sha256 "676f1a80071d59dd81607dbe66f76822f958ea13a8db936a1e8f33e6a37c5d7c"
+
+    url "https://releases.mernyx.com/Mernyx-#{version}-arm64.dmg"
+  end
+  on_intel do
+    sha256 "cb2750b51d55faa09dbfe57b5e8dbe78e67f94d7f2e24b181e45697f239b813a"
+
+    url "https://releases.mernyx.com/Mernyx-#{version}.dmg"
+  end
+
   name "Mernyx"
   desc "Native Mermaid editor for diagramming"
   homepage "https://mernyx.com/"

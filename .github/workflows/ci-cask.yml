@@ -57,3 +57,10 @@ jobs:
         # --online downloads the artifact the cask points at, checks its
         # checksum, and compares the declared version against livecheck.
         run: brew audit --cask --online "mernyx"
+
+      - name: brew audit --online (Intel)
+        # The runner is arm64, so the audit above only ever sees the arm
+        # artifact. The cask carries a separate Intel url and checksum; without
+        # this step a wrong Intel checksum would pass CI and only fail on the
+        # user's machine.
+        run: brew audit --cask --online --arch=intel "mernyx"
