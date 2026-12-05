@@ -81,11 +81,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # `brew bump-cask-pr` names the branch `bump-<cask token>` (no version
-          # suffix unless the cask carries several versions) and refuses to run
-          # while that PR is still open — which would turn every daily run red
-          # for as long as the PR sits there.
-          if gh pr list --head bump-mernyx --state open --json number --jq '.[0].number' | grep -q .; then
+          # `brew bump-cask-pr` names the branch `bump-<cask token>-<version>` and
+          # refuses to run while that PR is still open — which would turn every
+          # daily run red for as long as the PR sits unreviewed.
+          if gh pr list --head "bump-mernyx-${VERSION}" --state open --json number --jq '.[0].number' | grep -q .; then
             echo "An open bump PR already exists — leaving it alone."; exit 0
           fi
           # This checkout has to look like a tap before brew will touch the cask.
@@ -115,5 +114,5 @@ jobs:
           VERSION: ${{ steps.plan.outputs.version }}
         run: |
           # Best effort: a missing label should not undo an otherwise good PR.
-          pr=$(gh pr list --head bump-mernyx --state open --json number --jq '.[0].number' || true)
+          pr=$(gh pr list --head "bump-mernyx-${VERSION}" --state open --json number --jq '.[0].number' || true)
           [ -n "$pr" ] && gh pr edit "$pr" --add-label bump || true
