@@ -1,0 +1,46 @@
+name: Cask
+
+# Only when the cask itself changes. `brew audit --online` compares the cask's
+# version against livecheck, so any PR that does not bump the version would go
+# red the moment a new release ships — the gate has to be scoped to cask edits,
+# which in practice are the bump pull requests.
+on:
+  pull_request:
+    paths:
+      - "Casks/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    # Cask tooling needs macOS: Linux cask support only covers fonts and Linux
+    # binaries, which is not what this cask is. The repository is public, so
+    # macOS runner minutes cost nothing here.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Register this checkout as a tap
+        # `brew style` and `brew audit` only see casks that live in a tap, and
+        # the layout must be <taps>/<user>/<repo> with the repository's
+        # `homebrew-` prefix intact. A flat <taps>/<user>-<repo> directory is
+        # not a tap: brew answers "No Cask with this name exists", which is
+        # what the first CI run did.
+        run: |
+          set -euo pipefail
+          tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY}"
+          mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
+
+      - name: brew style
+        run: brew style "Casks/*.rb"
+
+      - name: brew audit --online
+        # --online downloads the artifact the cask points at, checks its
+        # checksum, and compares the declared version against livecheck.
+        run: brew audit --cask --online "mernyx"
