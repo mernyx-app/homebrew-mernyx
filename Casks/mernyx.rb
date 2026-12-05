@@ -1,6 +1,6 @@
 cask "mernyx" do
-  version "1.0.3"
-  sha256 "cb2750b51d55faa09dbfe57b5e8dbe78e67f94d7f2e24b181e45697f239b813a"
+  version "1.0.2"
+  sha256 "710ef537e69b342eee01125ee31cc39ea43763a1b8c8a1cc65b4b66449386d41"
 
   url "https://releases.mernyx.com/Mernyx-#{version}.dmg"
   name "Mernyx"
