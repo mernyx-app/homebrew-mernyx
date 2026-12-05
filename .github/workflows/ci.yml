@@ -1,0 +1,61 @@
+name: CI
+
+# Runs on pull requests only: these checks are about "is this change safe to
+# merge", and a merged commit has already been through them.
+on:
+  pull_request:
+    paths:
+      - "Casks/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-lint:
+    # Cheap first line of defence: actionlint parses the workflow files,
+    # validates every `${{ }}` context, and runs shellcheck over `run:` blocks.
+    # It catches the class of mistake that is invisible in review — a context
+    # that does not exist, a step that references an undefined output.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint
+        # A release binary rather than a Docker image: no daemon needed on the
+        # runner, and the exact version is visible in the URL.
+        # ⚠️ Keep this current. actionlint ships its own list of GitHub runner
+        # labels, so an older release rejects labels GitHub already offers —
+        # 1.7.7 did not know `macos-26` and failed on our own workflow.
+        run: |
+          set -euo pipefail
+          curl -sSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin actionlint
+          actionlint -color
+
+  cask-audit:
+    # Cask tooling needs macOS: Linux cask support only covers fonts and Linux
+    # binaries, which is not what this cask is. The repository is public, so
+    # macOS runner minutes cost nothing here.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Register this checkout as a tap
+        # `brew style` and `brew audit` only look at casks that live in a tap.
+        run: |
+          set -euo pipefail
+          tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY/\//-}"
+          mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
+
+      - name: brew style
+        run: brew style "Casks/*.rb"
+
+      - name: brew audit --online
+        # --online downloads the artifact the cask points at and checks its
+        # checksum, and compares the declared version against livecheck.
+        run: brew audit --cask --online "mernyx"

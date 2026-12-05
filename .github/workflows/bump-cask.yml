@@ -38,7 +38,7 @@ jobs:
       APPCAST: https://mernyx.com/updates/appcast.xml
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Decide whether there is anything to bump
         id: plan
