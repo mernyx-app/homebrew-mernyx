@@ -4,7 +4,7 @@ cask "mernyx" do
 
   url "https://releases.mernyx.com/Mernyx-#{version}.dmg"
   name "Mernyx"
-  desc "Native Mermaid editor for diagramming"
+  desc "Native Mermaid editor for diagramming (permission test)"
   homepage "https://mernyx.com/"
 
   livecheck do
