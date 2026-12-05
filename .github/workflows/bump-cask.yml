@@ -94,6 +94,12 @@ jobs:
           mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
           # Homebrew refuses to load casks from non-official taps unless trusted.
           brew trust --tap "${GITHUB_REPOSITORY/homebrew-/}"
+          # Homebrew makes the commit but does not set an identity, so it would
+          # fall back to the runner image's default — GitHub's macOS images carry
+          # `Anka <runner@<host>.local>`, which then shows up as a co-author on
+          # every squash merge. Set it explicitly.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # brew resolves a tap's default branch through refs/remotes/origin/HEAD,
           # which actions/checkout does not always create — without it,
           # `bump-cask-pr` stops with "The tap … does not have a default branch!".
