@@ -1,0 +1,110 @@
+name: Bump cask
+
+# Why pull instead of waiting for a dispatch from the app repo: the appcast is
+# the distribution truth (it decides whether users can update at all), so the
+# cask follows it. No cross-repo token, and no release is missed just because
+# the publishing script changed shape.
+on:
+  schedule:
+    # 03:17 UTC — away from the top of the hour, where GitHub's scheduler queues.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Force a version instead of reading the appcast
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# Two runs at once would each open their own PR.
+concurrency:
+  group: bump-cask
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    # macOS 26 (arm64) is a GA image label; pinned rather than `macos-latest`
+    # so a future move of that alias cannot change this job underneath us.
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CASK: Casks/mernyx.rb
+      # Skip brew's self-update and post-run cleanup: on a fresh runner both are
+      # pure overhead (measured: auto-update alone can add a minute or two).
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      APPCAST: https://mernyx.com/updates/appcast.xml
+      HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Decide whether there is anything to bump
+        id: plan
+        run: |
+          set -euo pipefail
+          current=$(sed -n 's/^  version "\(.*\)"/\1/p' "$CASK" | head -1)
+          [ -n "$current" ] || { echo "::error::can't read a version from $CASK"; exit 1; }
+
+          want="${{ inputs.version }}"
+          if [ -z "$want" ]; then
+            # Highest of every item, not "the first one": Sparkle owns the order
+            # and keeps only the newest 3 per branch, so its order is not ours to rely on.
+            # python3 rather than `sort -V`: macOS ships BSD sort, which has no -V.
+            want=$(curl -fsSL --retry 3 --max-time 30 "$APPCAST" \
+              | grep -o '<sparkle:shortVersionString>[^<]*' | sed 's/.*>//' \
+              | python3 -c 'import sys; print(max((l.strip() for l in sys.stdin if l.strip()),
+                                                   key=lambda v: tuple(int(p) for p in v.split("."))))')
+          fi
+          [ -n "$want" ] || { echo "::error::no version in the appcast"; exit 1; }
+
+          # Guard the shape too: `1.0.3-beta` would make the numeric compare below
+          # throw a traceback instead of a readable error.
+          python3 -c 'import re,sys; sys.exit(0 if re.fullmatch(r"[0-9]+(\.[0-9]+)*", sys.argv[1]) else 1)' "$want" \
+            || { echo "::error::unexpected version shape: $want"; exit 1; }
+
+          # Never downgrade: a rolled-back feed must not push users back to an old build.
+          newer=$(python3 -c "import sys; a,b=sys.argv[1:]; print(int(tuple(map(int,b.split('.')))>tuple(map(int,a.split('.')))))" "$current" "$want")
+          if [ "$want" != "$current" ] && [ "$newer" != "1" ]; then
+            echo "::error::appcast says $want but the cask is at $current — refusing to downgrade"; exit 1
+          fi
+
+          if [ "$want" = "$current" ]; then echo "Already at $current — nothing to do."; exit 0; fi
+          echo "bumping $current -> $want"
+          echo "version=$want" >> "$GITHUB_OUTPUT"
+
+      - name: Let Homebrew do the bump
+        if: steps.plan.outputs.version != ''
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # `brew bump-cask-pr` names the branch `bump-<cask token>` (no version
+          # suffix unless the cask carries several versions) and refuses to run
+          # while that PR is still open — which would turn every daily run red
+          # for as long as the PR sits there.
+          if gh pr list --head bump-mernyx --state open --json number --jq '.[0].number' | grep -q .; then
+            echo "An open bump PR already exists — leaving it alone."; exit 0
+          fi
+          # This checkout has to look like a tap before brew will touch the cask.
+          tap="$(brew --repository)/Library/Taps/${GITHUB_REPOSITORY/\//-}"
+          mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
+
+          # `brew bump-cask-pr` is the canonical path: it computes the sha256 by
+          # downloading the artifact, runs `brew style --fix` and `brew audit`
+          # (which also re-downloads the DMG and checks the checksum and the
+          # livecheck version), pushes a branch and opens the PR.
+          # --no-fork: the tap is the repository itself, so no fork is involved.
+          brew bump-cask-pr --no-fork --no-browse --version "$VERSION" mernyx
+
+      - name: Label the pull request
+        if: steps.plan.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          # Best effort: a missing label should not undo an otherwise good PR.
+          pr=$(gh pr list --head bump-mernyx --state open --json number --jq '.[0].number' || true)
+          [ -n "$pr" ] && gh pr edit "$pr" --add-label bump || true
