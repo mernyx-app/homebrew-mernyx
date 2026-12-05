@@ -95,6 +95,11 @@ jobs:
           mkdir -p "$(dirname "$tap")"; rm -rf "$tap"; ln -s "$PWD" "$tap"
           # Homebrew refuses to load casks from non-official taps unless trusted.
           brew trust --tap "${GITHUB_REPOSITORY/homebrew-/}"
+          # brew resolves a tap's default branch through refs/remotes/origin/HEAD,
+          # which actions/checkout does not always create — without it,
+          # `bump-cask-pr` stops with "The tap … does not have a default branch!".
+          git remote set-head origin --auto >/dev/null 2>&1 \
+            || git symbolic-ref refs/remotes/origin/HEAD "refs/remotes/origin/$(git rev-parse --abbrev-ref HEAD)"
 
           # `brew bump-cask-pr` is the canonical path: it computes the sha256 by
           # downloading the artifact, runs `brew style --fix` and `brew audit`
