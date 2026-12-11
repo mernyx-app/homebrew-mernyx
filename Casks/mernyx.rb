@@ -1,13 +1,13 @@
 cask "mernyx" do
-  version "1.0.3"
+  version "1.0.4"
 
   on_arm do
-    sha256 "676f1a80071d59dd81607dbe66f76822f958ea13a8db936a1e8f33e6a37c5d7c"
+    sha256 "8f349be5bffff7306dfaf3d7805420b0b37855ff572b3be38fd6e1d7532078ee"
 
     url "https://releases.mernyx.com/Mernyx-#{version}-arm64.dmg"
   end
   on_intel do
-    sha256 "cb2750b51d55faa09dbfe57b5e8dbe78e67f94d7f2e24b181e45697f239b813a"
+    sha256 "e1255c07a65ffbaad6f603d90854f0d95b1a9f7e855fd0feef84dadb453d4fb3"
 
     url "https://releases.mernyx.com/Mernyx-#{version}.dmg"
   end
